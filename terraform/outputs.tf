@@ -22,3 +22,9 @@ output "frontend_bucket_name" {
   description = "Nombre del bucket S3 donde se sube el build del frontend"
   value       = aws_s3_bucket.frontend.bucket
 }
+
+output "db_password" {
+  description = "Contraseña generada para el usuario administrador de RDS. Marcada como sensitive: no se imprime en plan/apply, pídela con 'terraform output db_password'"
+  value       = random_password.db_password.result
+  sensitive   = true
+}

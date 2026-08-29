@@ -27,9 +27,3 @@ variable "db_username" {
   type        = string
   default     = "gastlyadmin"
 }
-
-variable "db_password" {
-  description = "Contraseña del administrador de RDS. No la pongas aquí: usa terraform.tfvars (gitignored) o la variable de entorno TF_VAR_db_password"
-  type        = string
-  sensitive   = true
-}

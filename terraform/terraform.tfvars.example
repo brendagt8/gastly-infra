@@ -1,9 +1,9 @@
-# Copia este archivo a terraform.tfvars (que está en .gitignore, nunca se sube)
-# y pon ahí tus valores reales.
+# Ya no hay variables obligatorias — la contraseña de RDS se genera sola
+# con el provider "random" y queda disponible vía "terraform output db_password".
+#
+# Copia este archivo a terraform.tfvars (gitignored) solo si quieres
+# cambiar alguno de estos valores por default:
 
-db_password = "pon-aqui-una-contraseña-fuerte"
-
-# Opcionales, mostrados con su valor por default:
 # aws_region         = "us-east-1"
 # project_name       = "gastly"
 # ec2_instance_type  = "t3.micro"

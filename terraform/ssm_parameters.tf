@@ -26,5 +26,5 @@ resource "aws_ssm_parameter" "gmail_client_secret" {
 resource "aws_ssm_parameter" "db_connection_string" {
   name  = "/${var.project_name}/ConnectionStrings__Default"
   type  = "SecureString"
-  value = "Server=${aws_db_instance.main.address},1433;Database=GastlyDB;User Id=${var.db_username};Password=${var.db_password};TrustServerCertificate=True;"
+  value = "Server=${aws_db_instance.main.address},1433;Database=GastlyDB;User Id=${var.db_username};Password=${random_password.db_password.result};TrustServerCertificate=True;"
 }

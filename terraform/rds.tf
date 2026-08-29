@@ -1,3 +1,11 @@
+# RDS rechaza /, ', ", @ y espacios en la contraseña del admin,
+# por eso el set de caracteres especiales queda restringido.
+resource "random_password" "db_password" {
+  length           = 24
+  special          = true
+  override_special = "!#$%&*()-_=+[]{}<>:?"
+}
+
 resource "aws_db_subnet_group" "main" {
   name       = "${var.project_name}-db-subnet-group"
   subnet_ids = aws_subnet.private[*].id
@@ -18,7 +26,7 @@ resource "aws_db_instance" "main" {
   license_model       = "license-included"
 
   username = var.db_username
-  password = var.db_password
+  password = random_password.db_password.result
 
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [aws_security_group.rds.id]
