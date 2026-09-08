@@ -25,17 +25,36 @@ resource "aws_instance" "backend" {
     volume_type = "gp3"
   }
 
-  # Deja el runtime de ASP.NET Core y nginx instalados; el certificado TLS
-  # (Certbot) y el deploy del API se hacen después de tener un dominio
-  # apuntando a este servidor — ver README.
+  # La API se despliega como contenedor (la misma imagen que ya corre en
+  # local), así que la instancia solo necesita Docker. nginx y el runtime de
+  # .NET van dentro de las imágenes, no en el host.
+  #
+  # Aquí no se levanta ningún contenedor: el despliegue es un paso aparte,
+  # apuntando la API al endpoint de RDS. Ver README.
   user_data = <<-EOF
     #!/bin/bash
+    set -euo pipefail
+
     dnf update -y
-    dnf install -y nginx
-    systemctl enable nginx
-    systemctl start nginx
-    curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0 --runtime aspnetcore --install-dir /opt/dotnet
+    dnf install -y docker
+
+    systemctl enable docker
+    systemctl start docker
+
+    # Permite usar docker sin sudo al entrar por SSM Session Manager.
+    usermod -aG docker ec2-user
+    usermod -aG docker ssm-user || true
+
+    # El plugin de compose no viene en el paquete de dnf.
+    mkdir -p /usr/local/lib/docker/cli-plugins
+    curl -sSL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64" \
+      -o /usr/local/lib/docker/cli-plugins/docker-compose
+    chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
   EOF
+
+  # Cambiar el user_data no recrea la instancia por sí solo; esto lo fuerza,
+  # que es lo que uno espera al modificar el script de arranque.
+  user_data_replace_on_change = true
 
   tags = {
     Name = "${var.project_name}-backend"

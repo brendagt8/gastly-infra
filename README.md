@@ -4,7 +4,7 @@ Terraform para desplegar Gastly en AWS al menor costo posible, dentro del free t
 
 ## Arquitectura
 
-- **EC2** (`t3.micro`, subred pública) — corre el backend (`Gastly.Api`). Salida a internet gratis por default (necesaria para llamar a la API de Google), sin SSH abierto — administración vía **SSM Session Manager**.
+- **EC2** (`t3.micro`, subred pública) — corre el backend como contenedor Docker (la misma imagen que ya usas en local). Salida a internet gratis por default (necesaria para llamar a la API de Google), sin SSH abierto — administración vía **SSM Session Manager**. El `user_data` solo instala Docker; nginx y el runtime de .NET viven dentro de las imágenes.
 - **RDS SQL Server Express** (`db.t3.micro`, subred privada) — no accesible desde internet, solo desde el security group del EC2. La contraseña del administrador la genera Terraform (`random_password`), no se escribe en ningún lado.
 - **Parameter Store** (SecureString) — guarda `Jwt:SigningKey`, `Gmail:ClientSecret` y el connection string. Mismo cifrado que Secrets Manager, sin el costo mensual por secreto.
 - **S3 + CloudFront** — hosting del frontend estático (build de `gastly-app/web`).
@@ -39,13 +39,23 @@ No hay variables obligatorias — todo tiene default, incluida la contraseña de
    dotnet ef database update --connection "Server=<rds_endpoint>,1433;Database=GastlyDB;User Id=gastlyadmin;Password=<db_password>;TrustServerCertificate=True;"
    ```
 
-4. **Certificado TLS**: hace falta un dominio apuntando al `backend_public_ip`/`backend_public_dns` antes de poder emitir el certificado. Una vez que el DNS resuelva:
+4. **Desplegar la API**: entra a la instancia con SSM Session Manager (sin SSH, sin puertos abiertos):
    ```bash
-   sudo dnf install -y certbot python3-certbot-nginx
-   sudo certbot --nginx -d tu-dominio.com
+   aws ssm start-session --target <instance-id>
    ```
+   Ahí construyes o jalas la imagen y la corres apuntando a RDS. El connection string sale de Parameter Store, así que no se escribe en el comando:
+   ```bash
+   docker run -d --name gastly-api --restart unless-stopped -p 80:8080 \
+     -e ASPNETCORE_ENVIRONMENT=Production \
+     -e DataProtection__KeysPath=/keys \
+     -v gastly-keys:/keys \
+     gastly-api:latest
+   ```
+   En `Production`, `Program.cs` lee la configuración de Parameter Store usando el rol IAM de la instancia — por eso no hace falta pasarle secretos por línea de comandos.
 
-5. **Frontend**: sube el build de `gastly-app/web` (`npm run build`) al bucket de `frontend_bucket_name`:
+5. **Certificado TLS**: hace falta un dominio apuntando al `backend_public_ip`/`backend_public_dns`. Como ahora todo corre en contenedores, lo más simple es poner **Caddy** como reverse proxy en otro contenedor: emite y renueva el certificado de Let's Encrypt solo, sin configuración extra.
+
+6. **Frontend**: sube el build de `gastly-app/web` (`npm run build`) al bucket de `frontend_bucket_name`:
    ```bash
    aws s3 sync dist/ s3://<frontend_bucket_name> --delete
    ```
